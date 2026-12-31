@@ -21,8 +21,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600&display=swap" />
-  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/site.css?v=20261231" />
   <script src="/js/site.js"></script>
+<script src="/js/recruitment.js" defer></script>
 </head>
 <body>
 
@@ -89,7 +90,7 @@
       <div class="hero-form" id="rent-form">
         <h2>Oddzwonimy jeszcze dziś</h2>
         <p class="sub">Dwa pola, 15 sekund. Resztę ustalimy przez telefon.</p>
-        <form class="lp-form form" data-source="Wynajem auta pod taxi Białystok" novalidate>
+        <form method="post" action="/api/contact" class="lp-form form" data-source="Wynajem auta pod taxi Białystok" novalidate>
           <input type="hidden" name="interest" value="rental" />
           <div class="field">
             <label for="rent-name">Imię</label>
@@ -101,7 +102,8 @@
           </div>
           <button type="submit" class="btn btn-primary btn-block">Oddzwońcie do mnie</button>
           <p class="form-note">Bez spamu. Dzwonimy raz - jeśli nie odbierzesz, piszemy SMS.</p>
-          <div class="form-msg" role="status" aria-live="polite"></div>
+          <p class="form-note">Zapisujemy dane, żeby skontaktować się z Tobą w sprawie pracy. Kontakt z CalmDriver Taxi <a href="mailto:calmdrivertaxi@gmail.com">calmdrivertaxi@gmail.com</a>.</p>
+    <div class="form-msg" role="status" aria-live="polite"></div>
         </form>
       </div>
     </section>
@@ -453,6 +455,6 @@
 }
 </script>
 
-<script src="/js/lp.js" defer></script>
+<script src="/js/lp.js?v=20261231" defer></script>
 </body>
 </html>

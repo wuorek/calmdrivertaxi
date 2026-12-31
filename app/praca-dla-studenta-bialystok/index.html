@@ -25,8 +25,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/site.css?v=20261231" />
   <script src="/js/site.js"></script>
+<script src="/js/recruitment.js" defer></script>
 </head>
 <body>
 
@@ -231,7 +232,7 @@
     <p class="read-more">Zobacz też: <a href="/praca-kierowca-bolt-bialystok/">Praca kierowca Bolt</a> &middot; <a href="/praca-kierowca-uber-bialystok/">Praca kierowca Uber</a> &middot; <a href="/wynajem-auta-pod-taxi-bialystok/">Wynajem auta pod taxi</a></p>
   </div>
 
-  <form class="form lp-form" data-source="Praca dla studenta Białystok" novalidate>
+  <form method="post" action="/api/contact" class="form lp-form" data-source="Praca dla studenta Białystok" novalidate>
     <div class="field">
       <label for="st-name">Imię</label>
       <input type="text" id="st-name" name="name" placeholder="Jan" autocomplete="given-name" required />
@@ -243,8 +244,8 @@
     <div class="field">
       <label for="st-interest">Interesuje mnie</label>
       <select id="st-interest" name="interest">
-        <option value="Wynajem auta">Wynajem auta</option>
-        <option value="Własne auto">Własne auto</option>
+        <option value="rental">Wynajem auta</option>
+        <option value="own-car">Własne auto</option>
       </select>
     </div>
     <div class="field">
@@ -252,6 +253,7 @@
       <input type="text" id="st-message" name="message" placeholder="Uczelnia lub szkoła" />
     </div>
     <button type="submit" class="btn btn-primary btn-block">Wyślij zgłoszenie</button>
+    <p class="form-note">Zapisujemy dane, żeby skontaktować się z Tobą w sprawie pracy. Kontakt z CalmDriver Taxi <a href="mailto:calmdrivertaxi@gmail.com">calmdrivertaxi@gmail.com</a>.</p>
     <div class="form-msg" role="status" aria-live="polite"></div>
   </form>
 </section>
@@ -293,7 +295,7 @@
   <a href="#zgloszenie">Napisz</a>
 </div>
 
-<script src="/js/lp.js"></script>
+<script src="/js/lp.js?v=20261231"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",

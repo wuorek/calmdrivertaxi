@@ -25,6 +25,8 @@ services:
     image: calmdriver-api:latest
     container_name: calmdriver-api
     restart: unless-stopped
+    volumes:
+      - recruitment:/app/data
     expose:
       - "3000"
     environment:
@@ -39,6 +41,9 @@ services:
       - CORS_ORIGIN=${CORS_ORIGIN:-https://calmdriver.pl}
     networks:
       - calmdriver
+
+volumes:
+  recruitment:
 
 networks:
   calmdriver:

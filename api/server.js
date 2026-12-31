@@ -1,87 +1,104 @@
 'use strict';
-
 const express = require('express');
 const nodemailer = require('nodemailer');
 const rateLimit = require('express-rate-limit');
-const cors = require('cors');
-
+const {db, record, attribution} = require('./store');
 const app = express();
-const PORT = process.env.PORT || 3000;
-
-// Trust proxy (nginx)
 app.set('trust proxy', 1);
-
-app.use(express.json({ limit: '10kb' }));
-app.use(cors({ origin: process.env.CORS_ORIGIN || '*' }));
-
-// Rate limit: 5 submissions per IP per 15 min
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 5,
-  message: { error: 'Too many requests. Please try again later.' }
+app.use(express.json({limit:'10kb'}));
+app.use('/api', (req,res,next) => {
+  const origin = req.get('origin');
+  if (origin && process.env.CORS_ORIGIN && origin !== process.env.CORS_ORIGIN) return res.sendStatus(403);
+  if (req.method === 'POST' && (!req.is('application/json') || !req.body)) return res.sendStatus(400);
+  next();
 });
-
-// Nodemailer transport
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS
-  }
+const contacts = rateLimit({windowMs: 15*60000, max: 10, standardHeaders:true, legacyHeaders:false});
+const clicks = rateLimit({windowMs: 60000, max: 60});
+const {SMTP_HOST, SMTP_USER, SMTP_PASS, MAIL_TO} = process.env;
+const port = Number(process.env.SMTP_PORT || 587);
+const smtp = SMTP_USER && SMTP_PASS && MAIL_TO && nodemailer.createTransport({
+  host: SMTP_HOST || 'smtp.gmail.com', port, secure: port === 465,
+  requireTLS: port !== 465, auth: {user:SMTP_USER, pass:SMTP_PASS},
+  connectionTimeout:10000, greetingTimeout:10000, socketTimeout:20000
 });
-
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-
-app.post('/api/contact', limiter, async (req, res) => {
-  const { name, phone, email, interest, message } = req.body || {};
-
-  if (!name || !phone || !interest) {
-    return res.status(400).json({ error: 'Brakuje wymaganych pól.' });
-  }
-
-  // Sanitize inputs
-  const safe = (s) => String(s || '').slice(0, 500).replace(/[<>]/g, '');
-
-  const interestLabels = {
-    'own-car': 'Praca z własnym autem',
-    'rental': 'Wynajem auta z floty',
-    'student': 'Oferta studencka',
-    'info': 'Ogólne pytania'
-  };
-
-  const htmlBody = `
-    <div style="font-family:Arial,sans-serif;max-width:600px;background:#0e0e18;color:#f0f0fa;padding:32px;border-radius:12px;border:1px solid #1f1f35">
-      <h2 style="color:#f5c518;margin-top:0">🚕 Nowe zgłoszenie — CalmDriver Taxi</h2>
-      <table style="width:100%;border-collapse:collapse">
-        <tr><td style="padding:8px 0;color:#7070a0;width:140px">Imię</td><td style="padding:8px 0;font-weight:bold">${safe(name)}</td></tr>
-        <tr><td style="padding:8px 0;color:#7070a0">Telefon</td><td style="padding:8px 0;font-weight:bold;color:#f5c518">${safe(phone)}</td></tr>
-        <tr><td style="padding:8px 0;color:#7070a0">Email</td><td style="padding:8px 0">${safe(email) || '—'}</td></tr>
-        <tr><td style="padding:8px 0;color:#7070a0">Zainteresowanie</td><td style="padding:8px 0">${interestLabels[interest] || safe(interest)}</td></tr>
-        <tr><td style="padding:8px 0;color:#7070a0;vertical-align:top">Wiadomość</td><td style="padding:8px 0">${safe(message) || '—'}</td></tr>
-      </table>
-      <hr style="border:1px solid #1f1f35;margin:20px 0"/>
-      <p style="color:#7070a0;font-size:12px">Wysłano z formularza na calmdriver.pl</p>
-    </div>
-  `;
-
+const labels = new Map([['own-car','Własne auto'],['rental','Wynajem auta'],
+  ['student','Oferta studencka'],['info','Pytanie o pracę']]);
+let mailReady = false;
+let sending = false;
+async function verify() {
+  if (!smtp) {console.error('SMTP not configured. Leads remain in the private queue.'); return;}
+  try { await smtp.verify(); mailReady = true; return true; }
+  catch (error) { mailReady = false; console.error('SMTP verification failed', error.code); }
+}
+async function deliver() {
+  if (sending || !smtp) return;
+  sending = true;
   try {
-    await transporter.sendMail({
-      from: `"CalmDriver Formularz" <${process.env.SMTP_USER}>`,
-      to: process.env.MAIL_TO || 'calmdrivertaxi@gmail.com',
-      replyTo: email || undefined,
-      subject: `Nowe zgłoszenie: ${safe(name)} — ${interestLabels[interest] || interest}`,
-      html: htmlBody
-    });
-
-    res.json({ ok: true });
-  } catch (err) {
-    console.error('Mail error:', err.message);
-    res.status(500).json({ error: 'Błąd wysyłania wiadomości.' });
+    const queue = db.prepare('SELECT * FROM leads WHERE sent IS NULL AND retry <= unixepoch() ORDER BY id LIMIT 10').all();
+    for (const lead of queue) {
+      try {
+        await smtp.sendMail({
+          from:{name:'CalmDriver Formularz', address:SMTP_USER}, to:MAIL_TO,
+          replyTo:lead.email || undefined, subject:'Zgłoszenie #' + lead.id + ' – ' + labels.get(lead.interest),
+          text:[lead.name, lead.phone, lead.email, labels.get(lead.interest), lead.message, '',
+            'Źródło: ' + [lead.source, lead.medium, lead.campaign, lead.content].filter(Boolean).join(' / '),
+            'Wejście: ' + lead.landing, 'Formularz: ' + lead.page, 'Data (UTC): ' + lead.created].join('\n')
+        });
+      } catch (error) {
+        mailReady = false;
+        console.error('SMTP delivery failed', lead.id, error.code);
+        db.prepare('UPDATE leads SET attempts=attempts+1,retry=unixepoch()+? WHERE id=?')
+          .run(Math.min(3600, 60 * 2**lead.attempts),lead.id);
+        continue;
+      }
+      mailReady = true;
+      db.prepare('UPDATE leads SET sent=CURRENT_TIMESTAMP WHERE id=?').run(lead.id);
+    }
+  } catch { console.error('Problem processing the mail queue'); }
+  finally { sending = false; }
+}
+app.get('/api/health', (req,res) => {
+  const delayed = db.prepare("SELECT 1 FROM leads WHERE sent IS NULL AND created < datetime('now','-5 minutes')").get();
+  res.set('Cache-Control','no-store').json({status:'ok',mail:delayed ? 'delayed' : mailReady ? 'ready':'pending'});
+});
+const clean = (v,n) => typeof v === 'string' ? v.trim().slice(0,n) : '';
+const interest = body => labels.has(body.interest) ? body.interest : 'info';
+app.post('/api/event',clicks,(req,res) => {
+  const {event} = req.body;
+  if (!['phone','whatsapp','form_error','offer','entry'].includes(event)) return res.sendStatus(400);
+  record(event, req.body, interest(req.body));
+  res.sendStatus(204);
+});
+app.post('/api/contact',contacts,(req,res) => {
+  const body = req.body;
+  const name = clean(body.name,80);
+  const phone = clean(body.phone,40).replace(/[\s()-]/g,'');
+  const email = clean(body.email,254);
+  if (!name || !/^\+?\d{7,15}$/.test(phone) || (email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email))) {
+    return res.status(400).json({error:'Sprawdź dane kontaktowe.'});
   }
+  const car = interest(body);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`INSERT INTO leads (name,phone,email,message,interest,source,medium,campaign,content,landing,page)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(name,phone,email,clean(body.message,1000),car,...attribution(body));
+    record('form_ok',body,car);
+    db.exec('COMMIT');
+  } catch(error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  res.json({ok:true});
+  setImmediate(deliver);
 });
-
-app.listen(PORT, () => {
-  console.log(`CalmDriver API running on :${PORT}`);
+app.use((err,req,res,next) => {
+  console.error('Request failed',err.code || err.status || 500);
+  res.status(err.status || 500).json({error:'Nie udało się zapisać zgłoszenia.'});
 });
+if (require.main === module) {
+  app.listen(process.env.PORT || 3000);
+  verify().then(deliver);
+  setInterval(deliver,30000);
+  setInterval(verify,15*60000);
+}
+module.exports = {app,deliver,verify};

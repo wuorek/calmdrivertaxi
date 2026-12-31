@@ -25,6 +25,7 @@ const STATIC_PAGES = [
   { loc: 'https://calmdriver.pl/praca-kierowca-uber-bialystok/', priority: '0.9', changefreq: 'monthly', hreflang: false, date: TODAY },
   { loc: 'https://calmdriver.pl/praca-kierowca-freenow-bialystok/', priority: '0.9', changefreq: 'monthly', hreflang: false, date: TODAY },
   { loc: 'https://calmdriver.pl/wynajem-auta-pod-taxi-bialystok/', priority: '0.9', changefreq: 'monthly', hreflang: false, date: TODAY },
+  { loc: 'https://calmdriver.pl/praca-dla-studenta-bialystok/', priority: '0.9', changefreq: 'monthly', hreflang: false, date: TODAY },
   { loc: 'https://calmdriver.pl/taxi-bialystok/', priority: '0.5', changefreq: 'monthly', hreflang: false, date: TODAY },
 ];
 

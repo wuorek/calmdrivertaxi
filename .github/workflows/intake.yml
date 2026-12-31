@@ -1,0 +1,14 @@
+name: Monitor recruitment inbox
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that the form API responds and no notification is overdue
+        run: |
+          curl -fsS --max-time 12 --retry 2 https://calmdriver.pl/api/health |
+            python3 -c 'import json,sys; h=json.load(sys.stdin); sys.exit(0 if h.get("status")=="ok" and h.get("mail") in ("pending","ready") else "Check the private CalmDriver recruitment inbox and SMTP")'

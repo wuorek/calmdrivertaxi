@@ -1,9 +1,12 @@
 name: Deploy to Production
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
+
+concurrency: calmdriver-production
 
 jobs:
   deploy:
@@ -25,49 +28,47 @@ jobs:
         run: |
           ssh-keyscan -H 57.128.201.196 >> ~/.ssh/known_hosts
 
-      # ── 3. Copy files to server ──────────────────────────────────────────
-      - name: Sync project to server
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test intake and delivery retries
+        working-directory: api
         run: |
-          rsync -avz --delete \
-            --exclude='.git' \
-            --exclude='node_modules' \
-            --exclude='.env' \
+          npm ci
+          node --test server.test.js
+
+      - name: Sync code and preserve server configuration
+        run: |
+          rsync -az --delete --exclude='.git' --exclude='node_modules' \
+            --exclude='.env*' --exclude='*.log' --exclude='gsc-service-account.json' \
+            --exclude='api/data' --exclude='/app/' \
             ./ ubuntu@57.128.201.196:/opt/calmdriver/
 
-      # ── 4. Deploy on server ──────────────────────────────────────────────
-      - name: Deploy via SSH
+      - name: Configure mail when both secrets are supplied
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
         run: |
-          ssh ubuntu@57.128.201.196 << 'ENDSSH'
-            set -e
+          if [[ -z "$SMTP_USER" && -z "$SMTP_PASS" ]]; then
+            echo "::warning::Using existing server configuration. Check mail readiness."
+            exit 0
+          fi
+          test -n "$SMTP_USER" && test -n "$SMTP_PASS" || exit 1
+          python3 -c 'import json,os; print(json.dumps({k:v for k,v in os.environ.items() if k in ["SMTP_USER","SMTP_PASS","SMTP_HOST","SMTP_PORT","MAIL_TO"] and v}))' |
+            ssh ubuntu@57.128.201.196 'cd /opt/calmdriver && python3 scripts/configure-mail.py'
+
+      - name: Build and verify API before publishing HTML
+        run: |
+          ssh ubuntu@57.128.201.196 'bash -se' <<'ENDSSH'
             cd /opt/calmdriver
-
-            # Write env file from GitHub Secrets (passed as env vars)
-            cat > .env << EOF
-          SMTP_HOST=${{ secrets.SMTP_HOST }}
-          SMTP_PORT=${{ secrets.SMTP_PORT }}
-          SMTP_USER=${{ secrets.SMTP_USER }}
-          SMTP_PASS=${{ secrets.SMTP_PASS }}
-          MAIL_TO=${{ secrets.MAIL_TO }}
-          CORS_ORIGIN=https://calmdriver.pl
-          EOF
-
-            # Pull & rebuild containers
-            docker compose pull 2>/dev/null || true
-            docker compose build --no-cache
-            docker compose up -d --remove-orphans
-
-            # Clean up old images
-            docker image prune -f
-
-            # Reload nginx only (do NOT overwrite vhost — certbot manages SSL config)
-            sudo nginx -t && sudo systemctl reload nginx
-
-            echo "✅ Deployment complete!"
-            docker compose ps
+            docker compose build
+            docker compose run --rm --no-deps api node -e 'require("./server").verify().then(ok => { if (!ok && process.env.SMTP_USER) process.exit(1) })'
+            docker compose up -d --force-recreate api web
+            curl -fsS --retry 6 --retry-all-errors --retry-delay 2 http://127.0.0.1:8081/api/health | grep -q '"status":"ok"'
           ENDSSH
-
-      # ── 5. Health check ──────────────────────────────────────────────────
-      - name: Health check
-        run: |
-          sleep 10
-          curl -sf http://57.128.201.196/health && echo "✅ Site is live!" || echo "⚠️ Health check failed"
+          rsync -az --delay-updates --delete-delay app/ ubuntu@57.128.201.196:/opt/calmdriver/app/
+          curl -fsS https://calmdriver.pl/api/health | grep -q '"mail":"ready"' || echo '::warning::Mail not ready. Check the private lead queue.'
+          curl -fsS https://calmdriver.pl/sitemap.xml | grep 'praca-dla-studenta-bialystok'

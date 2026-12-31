@@ -98,7 +98,7 @@ export function headLinks() {
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/site.css" />`;
+  <link rel="stylesheet" href="/css/site.css?v=20261231" />`;
 }
 
 export function siteHeader() {
@@ -166,7 +166,7 @@ export function siteFooter() {
 export function stickyCta() {
   return `<div class="sticky-cta">
   <a href="${PHONE_LINK}" class="call">Zadzwoń</a>
-  <a href="/#contact">Napisz</a>
+  <a href="https://wa.me/48739980388">WhatsApp</a>
 </div>`;
 }
 
@@ -345,6 +345,7 @@ ${siteFooter()}
 ${stickyCta()}
 
 <script src="/js/site.js"></script>
+<script src="/js/recruitment.js" defer></script>
 </body>
 </html>
 `;
@@ -447,6 +448,7 @@ ${siteFooter()}
 ${stickyCta()}
 
 <script src="/js/site.js"></script>
+<script src="/js/recruitment.js" defer></script>
 </body>
 </html>
 `;

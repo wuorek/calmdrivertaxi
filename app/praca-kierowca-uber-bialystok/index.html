@@ -21,8 +21,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/site.css" />
+  <link rel="stylesheet" href="/css/site.css?v=20261231" />
   <script src="/js/site.js"></script>
+<script src="/js/recruitment.js" defer></script>
 </head>
 <body>
 
@@ -69,8 +70,9 @@
 <section class="container hero">
   <div class="hero-text">
     <p class="eyebrow">Partner flotowy Uber · Białystok</p>
-    <h1>Praca kierowca Uber w&nbsp;Białymstoku - bez prowizji od obrotu</h1>
+    <h1>Praca jako kierowca Uber w&nbsp;Białymstoku</h1>
     <p class="hero-lead">Podpinamy Cię pod Ubera i zostawiamy Ci Twoje pieniądze. <strong>Przy własnym aucie płacisz 40 zł tygodniowo za obsługę rozliczeń - i ani grosza procentu od kursów.</strong> Nie masz auta? Wynajmiesz od nas gotowe.</p>
+    <p class="job-terms">Umowa zlecenie · Prawo jazdy kat. B od co najmniej roku. Termin startu potwierdzimy po sprawdzeniu dokumentów i aktywacji konta.</p>
     <div class="hero-actions">
       <a href="tel:+48739980388" class="btn btn-primary">Zadzwoń: 739 980 388</a>
       <a href="https://wa.me/48739980388" class="btn btn-outline" rel="noopener">Napisz na WhatsApp</a>
@@ -79,9 +81,12 @@
 
   <div class="hero-form" id="zgloszenie">
     <h2>Oddzwonimy jeszcze dziś</h2>
-    <p class="sub">Dwa pola, 15 sekund. Resztę ustalimy przez telefon.</p>
-    <form class="lp-form form" data-source="Praca kierowca Uber Białystok" novalidate>
-      <input type="hidden" name="interest" value="info" />
+    <p class="sub">Zostaw numer i powiedz, czy potrzebujesz auta.</p>
+    <form method="post" action="/api/contact" class="lp-form form" data-source="Praca kierowca Uber Białystok" novalidate>
+      <div class="field">
+        <label for="Uber-car">Auto do pracy</label>
+        <select id="Uber-car" name="interest"><option value="info">Jeszcze nie wiem</option><option value="own-car">Mam własne auto</option><option value="rental">Chcę wynająć auto</option></select>
+      </div>
       <div class="field">
         <label for="uber-name">Imię</label>
         <input type="text" id="uber-name" name="name" placeholder="Jan" required autocomplete="given-name" />
@@ -92,7 +97,8 @@
       </div>
       <button type="submit" class="btn btn-primary btn-block">Oddzwońcie do mnie</button>
       <p class="form-note">Bez spamu. Dzwonimy raz - jeśli nie odbierzesz, piszemy SMS.</p>
-      <div class="form-msg" role="status" aria-live="polite"></div>
+      <p class="form-note">Zapisujemy dane, żeby skontaktować się z Tobą w sprawie pracy. Kontakt z CalmDriver Taxi <a href="mailto:calmdrivertaxi@gmail.com">calmdrivertaxi@gmail.com</a>.</p>
+    <div class="form-msg" role="status" aria-live="polite"></div>
     </form>
   </div>
 </section>
@@ -535,6 +541,6 @@
 }
 </script>
 
-<script src="/js/lp.js" defer></script>
+<script src="/js/lp.js?v=20261231" defer></script>
 </body>
 </html>

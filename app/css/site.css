@@ -2103,3 +2103,38 @@ main > .section:last-child {
     white-space: nowrap;
   }
 }
+
+.callback {
+  display: inline-block;
+  align-self: flex-start;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.calc-box .callback { margin-top: 18px; }
+.calc-inputs { display: grid; gap: 12px; margin: 18px 0; }
+.calc-box [hidden] { display: none; }
+.job-terms { color: var(--muted); font-size: 15px; }
+.article-action {
+  margin: 24px 0;
+  padding: 18px 20px;
+  background: var(--dark);
+  color: var(--dark-text);
+  border-left: 5px solid var(--accent);
+}
+.article-body .article-action strong,
+.article-body .article-action p { display: block; color: var(--dark-text); margin: 0 0 8px; }
+.article-body .article-action a {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 10px 0;
+  margin-right: 16px;
+  text-underline-offset: 4px;
+}
+@media (max-width: 430px) {
+  .calc-row-main .calc-row-value { font-size: 21px; }
+  .calc-row { flex-wrap: wrap; gap: 4px 10px; }
+}
+
+.form-note a { overflow-wrap: anywhere; text-decoration: underline; }
