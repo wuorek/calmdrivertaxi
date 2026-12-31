@@ -59,7 +59,7 @@ async function deliver() {
 }
 app.get('/api/health', (req,res) => {
   const delayed = db.prepare("SELECT 1 FROM leads WHERE sent IS NULL AND created < datetime('now','-5 minutes')").get();
-  res.set('Cache-Control','no-store').json({status:'ok',mail:delayed ? 'delayed' : mailReady ? 'ready':'pending'});
+  res.set('Cache-Control','no-store').json({status:'ok',version:process.env.DEPLOY_SHA || 'local',mail:delayed ? 'delayed' : mailReady ? 'ready':'pending'});
 });
 const clean = (v,n) => typeof v === 'string' ? v.trim().slice(0,n) : '';
 const interest = body => labels.has(body.interest) ? body.interest : 'info';
@@ -96,7 +96,13 @@ app.use((err,req,res,next) => {
   res.status(err.status || 500).json({error:'Nie udało się zapisać zgłoszenia.'});
 });
 if (require.main === module) {
-  app.listen(process.env.PORT || 3000);
+  const server = app.listen(process.env.PORT || 3000);
+  process.on('SIGTERM', () => {
+    server.close(() => {
+      const finish = () => sending ? setTimeout(finish,100) : process.exit(0);
+      finish();
+    });
+  });
   verify().then(deliver);
   setInterval(deliver,30000);
   setInterval(verify,15*60000);
