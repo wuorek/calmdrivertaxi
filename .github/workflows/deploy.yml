@@ -35,7 +35,7 @@ jobs:
         working-directory: api
         run: |
           npm ci
-          node --test server.test.js
+          npm test
 
       - name: Sync code and preserve server configuration
         run: |
@@ -44,20 +44,17 @@ jobs:
             --exclude='api/data' --exclude='/app/' \
             ./ ubuntu@57.128.201.196:/opt/calmdriver/
 
-      - name: Configure mail when both secrets are supplied
+      - name: Configure mail and Turnstile from complete pairs of secrets
         env:
+          TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           MAIL_TO: ${{ secrets.MAIL_TO }}
         run: |
-          if [[ -z "$SMTP_USER" && -z "$SMTP_PASS" ]]; then
-            echo "::warning::Using existing server configuration. Check mail readiness."
-            exit 0
-          fi
-          test -n "$SMTP_USER" && test -n "$SMTP_PASS" || exit 1
-          python3 -c 'import json,os; print(json.dumps({k:v for k,v in os.environ.items() if k in ["SMTP_USER","SMTP_PASS","SMTP_HOST","SMTP_PORT","MAIL_TO"] and v}))' |
+          python3 -c 'import json,os; print(json.dumps({k:v for k,v in os.environ.items() if k in ["SMTP_USER","SMTP_PASS","SMTP_HOST","SMTP_PORT","MAIL_TO","TURNSTILE_SITE_KEY","TURNSTILE_SECRET_KEY"] and v}))' |
             ssh ubuntu@57.128.201.196 'cd /opt/calmdriver && python3 scripts/configure-mail.py'
 
       - name: Build and verify API before publishing HTML

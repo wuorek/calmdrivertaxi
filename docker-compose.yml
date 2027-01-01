@@ -39,6 +39,8 @@ services:
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASS=${SMTP_PASS}
       - MAIL_TO=${MAIL_TO:-calmdrivertaxi@gmail.com}
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       - CORS_ORIGIN=${CORS_ORIGIN:-https://calmdriver.pl}
     networks:
       - calmdriver

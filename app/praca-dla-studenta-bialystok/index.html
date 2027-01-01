@@ -252,6 +252,10 @@
       <label for="st-message">Uczelnia lub szkoła (opcjonalnie)</label>
       <input type="text" id="st-message" name="message" placeholder="Uczelnia lub szkoła" />
     </div>
+    <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+      <label>Strona internetowa (zostaw puste)<input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+    </div>
+    <div class="verification" hidden></div>
     <button type="submit" class="btn btn-primary btn-block">Wyślij zgłoszenie</button>
     <p class="form-note">Zapisujemy dane, żeby skontaktować się z Tobą w sprawie pracy. Kontakt z CalmDriver Taxi <a href="mailto:calmdrivertaxi@gmail.com">calmdrivertaxi@gmail.com</a>.</p>
     <div class="form-msg" role="status" aria-live="polite"></div>
@@ -295,7 +299,7 @@
   <a href="#zgloszenie">Napisz</a>
 </div>
 
-<script src="/js/lp.js?v=20261231"></script>
+<script src="/js/lp.js?v=20270101a"></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",

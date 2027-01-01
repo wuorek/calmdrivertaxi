@@ -5,12 +5,13 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test server.test.js",
+    "test": "node --test server.test.js protection.test.js",
     "dev": "node --watch server.js"
   },
   "dependencies": {
     "express": "^4.18.2",
-    "nodemailer": "^6.9.8",
-    "express-rate-limit": "^7.1.5"
+    "express-rate-limit": "^7.1.5",
+    "libphonenumber-js": "^1.13.19",
+    "nodemailer": "^6.9.8"
   }
 }

@@ -6,6 +6,9 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const {once} = require('node:events');
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(),'calmdriver-'));
+process.env.NODE_ENV='test';
+delete process.env.TURNSTILE_SITE_KEY;
+delete process.env.TURNSTILE_SECRET_KEY;
 process.env.SMTP_USER='test@example.com';
 process.env.SMTP_PASS='local-test';
 process.env.MAIL_TO='recruitment@example.com';
@@ -34,7 +37,7 @@ test('validation, persistent intake, retry, attribution and private reporting',a
   });
   await verify();
   assert.equal((await send({name:' ',phone:'xxx'})).status,400);
-  const input={name:'Test', phone:'+48 000 000 000',interest:'rental',source:'facebook',campaign:'bialystok',landing:'/blog/test.html',page:'/'};
+  const input={name:'Test', phone:'+48 501 234 567',interest:'rental',source:'facebook',campaign:'bialystok',landing:'/blog/test.html',page:'/'};
   assert.equal((await send({...input,email:'bad'})).status,400);
   assert.equal((await send({...input,event:'form_ok'},'event')).status,400);
   assert.equal((await send({...input,event:'phone'},'event')).status,204);
@@ -43,7 +46,7 @@ test('validation, persistent intake, retry, attribution and private reporting',a
   const lead = () => db.prepare('SELECT * FROM leads').get();
   assert.equal(lead().attempts,1);
   assert.equal(lead().sent,null);
-  assert.equal(lead().phone,'+48000000000');
+  assert.equal(lead().phone,'+48501234567');
   const events=db.prepare('SELECT * FROM events').all();
   assert.equal(events.length,2);
   assert.ok(!JSON.stringify(events).includes(input.name));

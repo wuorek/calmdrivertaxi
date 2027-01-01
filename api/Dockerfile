@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && mkdir -p /app/data && chown node:node /app/data
 
-COPY server.js store.js recruitment.js ./
+COPY server.js store.js protection.js recruitment.js ./
 
 EXPOSE 3000
 

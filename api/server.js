@@ -2,7 +2,8 @@
 const express = require('express');
 const nodemailer = require('nodemailer');
 const rateLimit = require('express-rate-limit');
-const {db, record, attribution} = require('./store');
+const {siteKey, challenge, polishPhone, adReason} = require('./protection');
+const {db, record, attribution, countBlocked} = require('./store');
 const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({limit:'10kb'}));
@@ -34,7 +35,7 @@ async function deliver() {
   if (sending || !smtp) return;
   sending = true;
   try {
-    const queue = db.prepare('SELECT * FROM leads WHERE sent IS NULL AND retry <= unixepoch() ORDER BY id LIMIT 10').all();
+    const queue = db.prepare("SELECT * FROM leads WHERE spam_reason='' AND sent IS NULL AND retry <= unixepoch() ORDER BY id LIMIT 10").all();
     for (const lead of queue) {
       try {
         await smtp.sendMail({
@@ -58,7 +59,7 @@ async function deliver() {
   finally { sending = false; }
 }
 app.get('/api/health', (req,res) => {
-  const delayed = db.prepare("SELECT 1 FROM leads WHERE sent IS NULL AND created < datetime('now','-5 minutes')").get();
+  const delayed = db.prepare("SELECT 1 FROM leads WHERE spam_reason='' AND sent IS NULL AND created < datetime('now','-5 minutes')").get();
   res.set('Cache-Control','no-store').json({status:'ok',version:process.env.DEPLOY_SHA || 'local',mail:delayed ? 'delayed' : mailReady ? 'ready':'pending'});
 });
 const clean = (v,n) => typeof v === 'string' ? v.trim().slice(0,n) : '';
@@ -69,28 +70,54 @@ app.post('/api/event',clicks,(req,res) => {
   record(event, req.body, interest(req.body));
   res.sendStatus(204);
 });
-app.post('/api/contact',contacts,(req,res) => {
+app.get('/api/form-config', (req,res) => {
+  res.set('Cache-Control','no-store').json({siteKey});
+});
+app.post('/api/contact',contacts, (req,res,next) => {
+  submit(req,res).catch(next);
+});
+async function submit(req,res) {
   const body = req.body;
   const name = clean(body.name,80);
-  const phone = clean(body.phone,40).replace(/[\s()-]/g,'');
-  const email = clean(body.email,254);
-  if (!name || !/^\+?\d{7,15}$/.test(phone) || (email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email))) {
-    return res.status(400).json({error:'Sprawdź dane kontaktowe.'});
+  if (body.website != null && (typeof body.website !== 'string' || body.website.trim())) {
+    countBlocked('honeypot');
+    return res.json({ok:true});
   }
+  const phone = polishPhone(body.phone);
+  if (!phone) {
+    countBlocked('telefon');
+    return res.status(400).json({error:'phone'});
+  }
+  const email = clean(body.email,254);
+  if (!name || (email && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email))) {
+    return res.status(400).json({error:'fields'});
+  }
+  let valid;
+  try {
+    valid = await challenge(body['cf-turnstile-response']);
+  } catch {
+    return res.status(503).json({error:'verification_unavailable'});
+  }
+  if (!valid) {
+    countBlocked('turnstile');
+    return res.status(403).json({error:'verification'});
+  }
+  const message = clean(body.message,1000);
+  const reason = adReason(name,message);
   const car = interest(body);
   db.exec('BEGIN IMMEDIATE');
   try {
-    db.prepare(`INSERT INTO leads (name,phone,email,message,interest,source,medium,campaign,content,landing,page)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(name,phone,email,clean(body.message,1000),car,...attribution(body));
-    record('form_ok',body,car);
+    db.prepare(`INSERT INTO leads (name,phone,email,message,interest,source,medium,campaign,content,landing,page,spam_reason)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(name,phone,email,message,car,...attribution(body),reason);
+    if (!reason) record('form_ok',body,car);
     db.exec('COMMIT');
   } catch(error) {
     db.exec('ROLLBACK');
     throw error;
   }
   res.json({ok:true});
-  setImmediate(deliver);
-});
+  if (!reason) setImmediate(deliver);
+}
 app.use((err,req,res,next) => {
   console.error('Request failed',err.code || err.status || 500);
   res.status(err.status || 500).json({error:'Nie udało się zapisać zgłoszenia.'});
